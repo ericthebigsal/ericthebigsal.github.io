@@ -114,9 +114,9 @@
       </article>
 
       <article class="project-card">
-        <h3>Raspberry Pi Home Audio Platform</h3>
-        <ul class="project-tags"><li>Hardware + software</li><li>Protocol reverse-engineering</li></ul>
-        <p>One control surface for a six-zone home audio system — two Marantz AV receivers and an AudioControl multi-zone amp — running on a Raspberry Pi. I recovered the amplifier's undocumented HTTP/JSON control API by tracing its own web UI, then tied three mismatched control protocols (Marantz, AudioControl, HEOS) together behind a single FastAPI page. Built largely with AI coding tools, with the real work being the hardware bugs they got confidently wrong.</p>
+        <h3>dumbhome: Whole-House Audio Platform</h3>
+        <ul class="project-tags"><li>Hardware + software</li><li>Spec-driven agentic build</li></ul>
+        <p>A ground-up rewrite of an earlier home-audio hack into a disciplined, spec-driven platform controlling five zones across two Marantz AV receivers and an AudioControl matrix amp — zero third-party runtime dependencies, three from-scratch reverse-engineered protocols (Marantz telnet, AudioControl's undocumented JSON API, HEOS), and a physical-wiring discovery (a shared Zone 2 signal feeding two different rooms) that forced a real matrix-amp re-routing decision, not just a code change.</p>
         <div class="project-links">
           <a href="dumb-home-writeup.html">Case study</a>
         </div>

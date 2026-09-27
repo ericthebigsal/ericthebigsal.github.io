@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc 3.10" />
@@ -589,15 +589,16 @@ and quiz scores, showing exactly which candidates it considered and why
 — with a deterministic fallback if the LLM call fails.</p>
 <p><a href="learnpath-agent-writeup.html">Case study →</a> · <a href="https://github.com/ericthebigsal/learnpath-agent">GitHub →</a></p>
 </section>
-<section id="raspberry-pi-home-audio-platform" class="project-summary-card" data-markdown="1">
-<h3>Raspberry Pi Home Audio Platform</h3>
-<p>One control surface for a six-zone home audio system — two Marantz AV
-receivers and an AudioControl multi-zone amp — running on a Raspberry
-Pi. I recovered the amplifier’s undocumented HTTP/JSON control API by
-tracing its own web UI, then tied three mismatched control protocols
-(Marantz, AudioControl, HEOS) together behind a single FastAPI page.
-Built largely with AI coding tools, where the real work was the
-hardware bugs they got confidently wrong.</p>
+<section id="dumbhome-whole-house-audio-platform" class="project-summary-card" data-markdown="1">
+<h3>dumbhome: Whole-House Audio Platform</h3>
+<p>A ground-up rewrite of an earlier home-audio hack into a disciplined,
+spec-driven platform controlling five zones across two Marantz AV
+receivers and an AudioControl matrix amp — zero third-party runtime
+dependencies, three from-scratch reverse-engineered protocols (Marantz
+telnet, AudioControl’s undocumented JSON API, HEOS), and a
+physical-wiring discovery (a shared Zone 2 signal feeding two different
+rooms) that forced a real matrix-amp re-routing decision, not just a
+code change.</p>
 <p><a href="dumb-home-writeup.html">Case study →</a></p>
 </section>
 </div>

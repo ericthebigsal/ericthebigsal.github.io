@@ -458,15 +458,16 @@ and quiz scores, showing exactly which candidates it considered and why
 
 <div class="project-summary-card" markdown="1">
 
-### Raspberry Pi Home Audio Platform
+### dumbhome: Whole-House Audio Platform
 
-One control surface for a six-zone home audio system — two Marantz AV
-receivers and an AudioControl multi-zone amp — running on a Raspberry Pi.
-I recovered the amplifier's undocumented HTTP/JSON control API by tracing
-its own web UI, then tied three mismatched control protocols (Marantz,
-AudioControl, HEOS) together behind a single FastAPI page. Built largely
-with AI coding tools, where the real work was the hardware bugs they got
-confidently wrong.
+A ground-up rewrite of an earlier home-audio hack into a disciplined,
+spec-driven platform controlling five zones across two Marantz AV
+receivers and an AudioControl matrix amp — zero third-party runtime
+dependencies, three from-scratch reverse-engineered protocols (Marantz
+telnet, AudioControl's undocumented JSON API, HEOS), and a
+physical-wiring discovery (a shared Zone 2 signal feeding two different
+rooms) that forced a real matrix-amp re-routing decision, not just a
+code change.
 
 [Case study →](dumb-home-writeup.html)
 

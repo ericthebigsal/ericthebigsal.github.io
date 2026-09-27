@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Reverse-Engineering a Home Audio System — Eric Salerno</title>
-<meta name="description" content="Case study: one control surface for a six-zone home audio system — recovering an undocumented amplifier API from its own web UI, tying three protocols together, and the hardware bugs an AI coding tool got confidently wrong.">
+<title>dumbhome: Whole-House Audio, Rebuilt Spec-First — Eric Salerno</title>
+<meta name="description" content="Case study: rebuilding a vibe-coded home-audio hack into a disciplined, spec-driven platform — three reverse-engineered device protocols, a zero-third-party-dependency Python stack, and the physical wiring discovery that forced a real architecture decision.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Reverse-Engineering a Home Audio System">
-<meta property="og:description" content="Case study: one control surface for a six-zone home audio system — recovering an undocumented amplifier API from its own web UI, tying three protocols together, and the hardware bugs an AI coding tool got confidently wrong.">
+<meta property="og:title" content="dumbhome: Whole-House Audio, Rebuilt Spec-First">
+<meta property="og:description" content="Case study: rebuilding a vibe-coded home-audio hack into a disciplined, spec-driven platform — three reverse-engineered device protocols, a zero-third-party-dependency Python stack, and the physical wiring discovery that forced a real architecture decision.">
 <meta property="og:url" content="https://ericthebigsal.github.io/dumb-home-writeup.html">
 <meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -52,91 +52,85 @@
 <body class="case-study">
 <header class="site-header">
   <p class="breadcrumb"><a href="index.html">&larr; Eric Salerno</a></p>
-  <h1>Reverse-Engineering a Home Audio System</h1>
-  <p class="headline">One control surface for six zones, three devices, and three protocols that don't talk to each other</p>
-  <p class="tagline">A personal hardware project, built mostly by AI coding tools with me correcting them in the loop. The parts that held up were the ones with a clear pattern to follow; the parts that broke were every place the code needed to know something only the physical devices could tell it.</p>
+  <h1>dumbhome: Whole-House Audio, Rebuilt Spec-First</h1>
+  <p class="headline">A vibe-coded reverse-engineering hack, restarted from scratch as a disciplined, spec-driven platform — zero third-party dependencies, three reverse-engineered device protocols, and a physical-wiring discovery that forced a real architecture decision.</p>
+  <p class="tagline">This is the same house, the same three device families, and the same underlying idea as an earlier version of this project — but a ground-up rewrite, not a patch. Where the first pass leaned on a library (<code>denonavr</code>) and a framework (FastAPI) and got the confident-but-wrong bugs you'd expect from an AI coding tool working without a spec, this version runs the same spec &rarr; plan &rarr; TDD &rarr; live-verify loop I use across the rest of this portfolio, applied to physical hardware instead of a SaaS product.</p>
   <ul class="case-tags">
     <li>Protocol reverse-engineering</li>
     <li>Marantz &middot; AudioControl &middot; HEOS</li>
-    <li>FastAPI control UI</li>
+    <li>Spec-driven agentic development</li>
+    <li>Zero third-party dependencies</li>
     <li>Raspberry Pi</li>
-    <li>AI-assisted build</li>
   </ul>
 </header>
 
 <main>
   <section id="why" aria-labelledby="why-heading">
-    <h2 id="why-heading">Why this exists</h2>
-    <p>The setup: two Marantz SR5014 AV receivers and an AudioControl M4800 four-zone amplifier, six audio zones across the house. Every device has its own web interface, and none of them know the others exist. The M4800's control API is undocumented. Streaming state — what's actually playing in a room right now — lives in a third protocol (HEOS) that neither web interface exposes cleanly. I wanted one always-on page that could see and drive every zone, running on a Raspberry Pi in the rack.</p>
-    <p>This one predates the rest of my portfolio's "hardware plus software" framing, but it's still the clearest single example of those layers meeting in one place: real consumer AV hardware, real protocol work to make it controllable, and a build process that leaned hard on AI coding tools with a human catching what they got wrong.</p>
+    <h2 id="why-heading">Why this exists, and why it's a rewrite</h2>
+    <p>The house: two Marantz SR5014 AV receivers (TV Room, Master Bedroom) and an AudioControl M4800 four-zone matrix amp feeding Patio, Living Room, and a Master Bathroom speaker pair, plus HEOS for whatever's actually streaming. None of these devices know the others exist, and the M4800's control API is undocumented. An earlier version of this project (documented separately) wired all three together behind a FastAPI page, built mostly by prompting an AI coding tool with a running description of the hardware — and it worked, but every bug in it was the same shape: the model produced something that read as correct and fell down anywhere it needed a fact only the physical rack could provide.</p>
+    <p>This version — <code>dumbhome</code> — started over, using the same spec &rarr; implementation-plan &rarr; TDD-subagent &rarr; independent-review workflow this portfolio's other projects use. The difference isn't the hardware; it's that every feature below started as a written design spec I reviewed before a line of code existed, and every non-hardware-facing module (scheduling logic, state combination, atomic storage) got a real test suite instead of "looks right, ship it."</p>
     <ul class="stat-row">
-      <li><strong>6</strong>zones, one page</li>
-      <li><strong>3</strong>devices</li>
-      <li><strong>3</strong>control protocols</li>
-      <li><strong>0</strong>pages of vendor API docs</li>
+      <li><strong>91</strong>commits, Jul&ndash;Sep 2026</li>
+      <li><strong>0</strong>third-party runtime dependencies</li>
+      <li><strong>3</strong>architecture rewrites in place</li>
+      <li><strong>11</strong>design specs, written before their code</li>
     </ul>
   </section>
 
-  <section id="reverse-engineering" aria-labelledby="re-heading">
-    <h2 id="re-heading">Recovering the M4800's API from its own web UI</h2>
-    <p>The AudioControl M4800 has a browser-based control panel but no published API. So I treated the web panel as the spec: pulled its JavaScript bundle and traced what its own controls do on the network. Underneath, it's a small JSON API:</p>
+  <section id="zero-dep" aria-labelledby="zero-dep-heading">
+    <h2 id="zero-dep-heading">Three protocols, zero libraries</h2>
+    <p>The first version leaned on <code>denonavr</code> for the Marantz receivers and FastAPI for the web layer. This one uses neither — every protocol adapter and the web server itself are stdlib-only Python:</p>
     <ul>
-      <li><code>GET</code> / <code>POST json/operation.json</code> — device and per-zone status, and every control command</li>
-      <li><code>realTimeData.json</code>, <code>configuration.json</code>, <code>signalprocessing.json</code> — monitoring, config, and DSP state</li>
+      <li><strong>Marantz SR5014</strong> — a hand-rolled telnet client (<code>marantz_client.py</code>) over raw <code>socket</code>, reverse-engineered directly against the real units rather than via a library. (<code>telnetlib</code> itself was removed from the standard library in Python 3.13, so raw sockets weren't a stylistic choice — they were the only option.) Drives both Main Zone and Zone 2 per receiver: power, volume, mute, source, FM tuning and seek.</li>
+      <li><strong>AudioControl M4800</strong> — the matrix amp's control API isn't published, so I pulled its own web panel's JavaScript bundle and traced what its controls actually post over the network: a small JSON API (<code>operation.json</code> for status and every command) with a command grammar (<code>outputZone_&lt;n&gt;_zonePower</code>, <code>_mute</code>, <code>_trim</code>, <code>_inputSource</code>) I documented and then reimplemented from scratch, no library involved — including using it as a live software-configurable matrix router (see below).</li>
+      <li><strong>HEOS</strong> — a separate TCP CLI protocol on the Marantz units, used for streaming now-playing metadata, browsing Amazon Music/Pandora libraries, and issuing play commands — again a from-scratch client, with its own concurrency-safety layer (serialized access so the background poller and a user action can't cross-talk on the same socket).</li>
     </ul>
-    <p>Then I wrote down the command grammar the panel posts as URL-encoded form fields: <code>outputZone_&lt;n&gt;_zonePower</code> (0/1), <code>_mute</code> (0/1), <code>_trim</code> (&minus;10&hellip;+10), and <code>_inputSource</code> (0&ndash;8, mapping to four analog channel pairs, four digital inputs, and a pink-noise generator). Once that grammar was documented, a from-scratch <code>audiocontrol_controller.py</code> could do everything the web panel could — power, volume, mute, and source routing per zone, plus temperature telemetry.</p>
+    <p>A stdlib <code>http.server.ThreadingHTTPServer</code> replaces FastAPI/Streamlit entirely — no ASGI stack, no ORM, no pip install beyond the standard library. The whole thing runs as an always-on LaunchAgent on a Mac driving the Pi-adjacent rack over the LAN.</p>
   </section>
 
-  <section id="three-protocols" aria-labelledby="tp-heading">
-    <h2 id="tp-heading">Three protocols, one surface</h2>
-    <p>Each device speaks something different, so the control layer is really three adapters behind one interface:</p>
-    <ul>
-      <li><strong>Marantz SR5014</strong> — driven through the <code>denonavr</code> library; Denon and Marantz share a control protocol, so that part was a solved problem.</li>
-      <li><strong>AudioControl M4800</strong> — the from-scratch controller built on the reverse-engineered JSON API above.</li>
-      <li><strong>HEOS</strong> — a separate TCP protocol on the Marantz receivers, used only to read "now playing" metadata that the receiver's own web UI doesn't surface.</li>
-    </ul>
-    <p>A FastAPI backend (<code>api_server.py</code>) pulls all three together behind a single dark-themed web page: power, per-zone volume/trim, mute, source routing, and temperature across all six zones. A Streamlit version came first and was replaced by the FastAPI one once the UI needed more control than Streamlit wanted to give.</p>
+  <section id="evolution" aria-labelledby="evolution-heading">
+    <h2 id="evolution-heading">The data model went through three real rewrites</h2>
+    <p>Each rewrite below was a working system that a new requirement made structurally wrong — not a refactor for its own sake:</p>
+    <ol>
+      <li><strong>Room-by-room, then Zone 2.</strong> Started as one control surface per physical receiver. Adding Zone 2 (a second, independently-controllable output on the same unit) meant every room-scoped function needed a zone-scoped sibling.</li>
+      <li><strong>Zone 2 &rarr; Area.</strong> The real mental model users actually have isn't "which zone" — it's "which room, and everywhere it fans out to." <code>area_control.py</code> replaced room+zone functions with a composed <code>Area</code> concept: TV Room's Area includes its own Main Zone plus whatever the Director's matrix routes from its Zone 2 (originally just Patio).</li>
+      <li><strong>Area &rarr; unified dashboard.</strong> A separate Zones page and Streaming page (one for hardware control, one for HEOS browsing) got collapsed into one page per an interactive HTML mockup I built and iterated on myself before handing it to the agent as the literal target to match — source-type dropdowns, a Miller-column media browser, and a light-theme visual rewrite, reusing every existing backend route unchanged.</li>
+    </ol>
+    <p>Each rewrite has its own design spec and implementation plan in the repo, so the reasoning for "why does this look different from the last version" is a written artifact, not something I'd have to reconstruct from memory.</p>
+  </section>
+
+  <section id="wiring" aria-labelledby="wiring-heading">
+    <h2 id="wiring-heading">The moment the physical wiring forced a real decision</h2>
+    <p>Adding standalone control for the Master Bathroom speakers surfaced a genuine constraint no amount of code review would have caught: the Bathroom pair is wired to the Master Bedroom receiver's Zone 2 <em>Surround Back</em> terminals — and that same Zone 2 signal also feeds the Director's Living Room output. Zone 2 is one physical signal. There is no software flag that turns it on for the Bathroom without also turning it on for Living Room.</p>
+    <p>The ask was asymmetric: Bathroom control should turn on Living Room as a side effect (acceptable), but Living Room should never leak into the Bathroom (not acceptable). That's not solvable in the Marantz or the app — it required going into the Director's own matrix-routing config and re-pointing Living Room's input to the <em>other</em> receiver's Zone 2 pre-out (already independently wired to Patio, already known-good) as a one-time hardware/config change, accepting that Living Room's content now follows the TV Room Area instead of the Master Bedroom Area. Only after that physical re-route was the software problem actually the right shape: <code>area_control.py</code> gained a shared teardown-safety check (don't kill Zone 2 for one consumer if the other is still using it) and a direct-Zone-2 <code>bathroom</code> path with no Director involved at all, since the Bathroom has no matrix zone of its own.</p>
+    <p>This is the same category of judgment call the rest of this portfolio's "what I personally decided" callouts are about — except here the fork wasn't in a diff, it was in a matrix amp's config page and a set of speaker-wire terminals, and no design spec could have been written correctly without going and checking the physical wiring first.</p>
+  </section>
+
+  <section id="reliability" aria-labelledby="reliability-heading">
+    <h2 id="reliability-heading">A real reliability pattern, found by a real failure</h2>
+    <p>Live testing surfaced a UI bug with an honest root cause: clicking an FM preset while a receiver was in genuine hardware standby returned a 502, and the frontend gave zero indication anything had gone wrong — the button just sat there, indistinguishable from "nothing happened yet." The underlying hardware bug (the wake command <code>SITUNER</code> implies was unreliable coming from a real NET-source standby) got a backend fix. But the frontend gap was structural: <em>any</em> action against real hardware can fail in a way a single request/response can't fully confirm, and the UI needed to stop going silent about it, for every action, not just this one.</p>
+    <p>The fix is a single generalized <code>confirmAction</code> helper: fire the action once, then poll live state up to five times (~1.5s apart) watching for the specific field that action should have changed; on a match, render the confirmed state; if it's still not matched after five checks, revert the control to its last-known-real value and surface an error banner. Every zone toggle, FM preset, seek, streaming play, and backup-toggle in the app now goes through the same helper — a "poll to confirm reality caught up," not "retry the command," pattern, since a 200 response from this app already means the server-side action fully completed; what it can't guarantee is that a different read (the next poll, or another device in the house) will observe the settled result immediately.</p>
+  </section>
+
+  <section id="alarms" aria-labelledby="alarms-heading">
+    <h2 id="alarms-heading">Alarms: idempotent retry against hardware that might not be listening</h2>
+    <p>The alarm feature — snapshot a room's current volume and source (FM preset or streaming station) when the alarm is set, then reproduce it at a scheduled wake time — sounds simple until the target hardware doesn't respond on the first try. The fire sequence (power on &rarr; poll until power registers &rarr; set volume &rarr; start the source) runs under a retry loop that re-attempts every ~15 seconds for up to 5 minutes past the scheduled time before giving up and marking the alarm <code>missed</code> rather than silently doing nothing. Every step in that sequence had to be written to be safely repeatable — re-sending "power on" or "set volume" to a device that's already in that state can't be allowed to do anything unexpected, since a retry might re-run the whole sequence from step one.</p>
+    <p>State (the alarm list itself) is written with the same atomic temp-file-then-<code>os.replace</code> pattern used everywhere else in the app that persists anything to disk, since both the HTTP handler threads and the background scheduler thread touch the same file. This is the one part of the app with a conventional <code>unittest</code> suite — next-occurrence calculation across DST transitions, the retry/give-up window, and storage round-tripping are all real, mockable logic, unlike the telnet/HTTP/TCP protocol clients, which only mean anything verified against the actual rack.</p>
+  </section>
+
+  <section id="honest-state" aria-labelledby="honest-heading">
+    <h2 id="honest-heading">What's built vs. what's designed</h2>
+    <p>Everything above is live, running on the real rack. One feature isn't: a CD player, meant to attach a USB CD/DVD drive to the Pi, rip discs on first play into a permanent FLAC library (so a replay never needs the physical disc again), and route audio into both receivers' unused analog CD inputs. It has a complete design spec — drive control, a library index with MusicBrainz metadata lookup and a documented placeholder-naming fallback, and the orchestration layer tying them together — but no code yet, because the drive and a dedicated library-storage disk haven't arrived. I'm including the spec here rather than leaving it out, because the discipline that got the shipped features right (spec first, real decisions written down, honest about failure modes) is the same discipline the CD player spec follows; it's just waiting on hardware, not on design.</p>
   </section>
 
   <section id="how" aria-labelledby="how-heading">
     <h2 id="how-heading">How it was actually built</h2>
-    <p>This was a vibe-coding project, and I'll be straight about that. Most of the code was generated by AI coding tools from a running description of the hardware and what I wanted. That worked well for the parts with a clear shape — HTTP calls, a status page, form handling, wiring three controllers behind one router. It fell down in exactly the place you'd predict: anywhere the code needed a fact that only the physical devices could provide. The model would produce something that read as correct, compiled, and passed a glance — and then behaved nothing like the rack did.</p>
-    <p>The <code>SETUP_LOG.md</code> in the repo is one line long, and that's the honest artifact of this build. The real debugging didn't happen in a document — it happened live, at the rack, with me comparing raw JSON responses against what the front panels were actually showing and feeding the corrections back in.</p>
-  </section>
-
-  <section id="moments" aria-labelledby="moments-heading">
-    <h2 id="moments-heading">Real moments from the build</h2>
-    <p>Every one of these is a genuine bug found by running the thing against the actual hardware, not by reading the code.</p>
-
-    <div class="moment">
-      <span class="beat">Confident code, silent hardware</span>
-      <h3>HEOS "now playing" timed out on every zone</h3>
-      <p>The HEOS controller timed out fetching now-playing metadata — roughly two seconds per zone — so station names came back empty and the whole page took five to ten seconds to load, because it queried all six zones one after another. The generated code was structurally reasonable; it just assumed a HEOS connection that behaved the way the model expected rather than the way the receivers actually did. The fix path was a real reconnect strategy and parallel polling, not a tweak to the request.</p>
-    </div>
-
-    <div class="moment">
-      <span class="beat">The API said yes; the amp disagreed</span>
-      <h3>Every zone reported powered-on at startup</h3>
-      <p>The M4800 status read came back with all four zones showing power-on regardless of their real state, so the UI toggles started out of sync with the rack. Catching it meant reading the raw <code>operation.json</code> payload against what the amplifier's front panel actually displayed — the kind of check the code generator had no way to do.</p>
-    </div>
-
-    <div class="moment">
-      <span class="beat">Reading the wrong number</span>
-      <h3>Volume came back as 0 for every zone</h3>
-      <p>The M4800 reports level as a <code>trim</code> value in the &minus;10&hellip;+10 range. The generated code was reading a separate volume field that was always <code>0</code>, and the slider was bound to that field. Everything looked wired up; the number was just coming from the wrong key. Only visible by diffing the JSON against what the zones were doing.</p>
-    </div>
-
-    <div class="moment">
-      <span class="beat">A dependency that couldn't coexist</span>
-      <h3><code>asyncio==3.4.3</code> pinned in requirements</h3>
-      <p>The generated <code>requirements.txt</code> pinned <code>asyncio</code> as a package — a backport that conflicts with the standard library's built-in <code>asyncio</code> on any modern Python and breaks the install outright. The fix was deleting one line; nothing in the code needed it. A small thing, but a representative one: the model reached for a dependency that hadn't been necessary for years.</p>
-    </div>
+    <p>Same workflow as the rest of this portfolio: a written design spec first (what changed, what's explicitly out of scope, why), then a detailed implementation plan, then an AI coding agent executing it, with my own review at each step — plus a wrinkle specific to a system controlling real speakers in an occupied house. Each nontrivial feature is developed in an isolated git worktree against a second server instance on a separate port, so the live production app the household actually uses keeps working untouched throughout development; merging to <code>main</code> and restarting the real LaunchAgent only happens after an explicit, separate go-ahead. Live verification follows a standing safety procedure — mute and drop to minimum volume before any power-off, confirm state via the API rather than by ear where possible — treated with the same seriousness as a production deploy checklist, because an unattended volume spike in someone's bedroom at 6am is a real failure mode, not a hypothetical one.</p>
   </section>
 
   <section id="stack" aria-labelledby="stack-heading">
     <h2 id="stack-heading">What it's built on</h2>
-    <p>Python throughout. <code>denonavr</code> for the Marantz receivers, <code>requests</code> against the reverse-engineered M4800 JSON API, and a raw-TCP HEOS client for streaming metadata. FastAPI plus a single hand-written HTML page, no frontend framework. The reverse-engineering itself was done with <code>requests</code> and BeautifulSoup against the M4800's own web panel and its JavaScript bundle. It runs on a Raspberry Pi as an always-on service on the home network.</p>
-    <p>What would separate this from a working personal project: parallelized zone polling, since the sequential loop is the main source of latency; a real HEOS reconnect strategy instead of per-call timeouts; and device auto-discovery instead of hard-coded addresses. None of that is here — it's the honest list of what "solid" would still cost.</p>
+    <p>Pure-stdlib Python: raw sockets for the Marantz telnet protocol and the HEOS TCP CLI, <code>urllib</code> for the AudioControl Director's JSON HTTP API, <code>http.server</code> for the web layer, <code>zoneinfo</code> for DST-aware alarm scheduling. A hand-written HTML/CSS/JS frontend, no framework. Runs as an always-on LaunchAgent on the home network, developed against a Raspberry-Pi-adjacent rack with two Marantz SR5014 receivers and an AudioControl M4800 matrix amp.</p>
   </section>
 </main>
 
