@@ -378,6 +378,35 @@ linked below; this is the short version.
 
 <div class="project-summary-grid">
 
+<div class="project-summary-card featured" markdown="1">
+
+### Caveau: A Winery Platform Built on Shopify {#caveau}
+
+A 0→1 Shopify app that runs a small winery's wine club, release parties,
+tasting room and monthly books inside Shopify, in place of the separate
+club, POS and accounting tools the wineries use today. In one month it
+went from the first commit to a live product: 320 commits, 36 merged pull
+requests and 881 automated tests. Every change went from a written spec to
+a plan, then a test-first build and an independent review.
+
+The hard part was the integrations. Shopify is the system of record, and
+the app keeps no copy of customer data:
+
+- **Club billing:** members' cards are charged through Shopify
+  subscription contracts, and pickups move through fulfillment orders.
+- **Shopify surfaces:** four POS tiles, including check-in, pickup and tasting
+  logs, plus a Shopify Function that prices club discounts at checkout.
+- **Release emails:** metafields and customer tags drive Shopify Flow and
+  Shopify Messaging, sent in batches an hour apart per member.
+- **Books:** ShopifyQL reports and order metafields build payout-to-bank
+  matching, the accountant's package and the TTB, state liter-tax and
+  use-tax reports.
+- **Hosting:** Cloudflare Workers on the free plan, one SQLite Durable
+  Object per winery. Calls are batched to fit the free plan's limits,
+  because Shopify's bulk operations need a fixed IP a Worker can't offer.
+
+</div>
+
 <div class="project-summary-card" markdown="1">
 
 ### Agent-Reviewed Mock Interview Tool

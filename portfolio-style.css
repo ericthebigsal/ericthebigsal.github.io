@@ -120,6 +120,18 @@ h2 {
   font-size: 0.95rem;
   color: var(--color-muted);
 }
+.project-summary-card ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+  font-size: 0.95rem;
+  color: var(--color-muted);
+}
+.project-summary-card li {
+  margin-bottom: 0.35rem;
+}
+.project-summary-card.featured {
+  grid-column: 1 / -1;
+}
 
 .pdf-download {
   display: inline-block;
